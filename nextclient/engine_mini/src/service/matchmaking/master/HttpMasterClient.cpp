@@ -1,5 +1,9 @@
 #include "HttpMasterClient.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <utility>
 
 #include <cpr/status_codes.h>
@@ -15,6 +19,53 @@ using namespace concurrencpp;
 namespace
 {
     constexpr size_t kMaxResponseBytes = 8 * 1024 * 1024;
+
+#ifdef _WIN32
+    // The Windows system proxy (e.g. set by v2rayN), or empty when disabled.
+    // api.steampowered.com is often unreachable direct from CN networks, and
+    // libcurl does not read the system proxy on its own.
+    std::string ReadSystemProxy()
+    {
+        const char* key = "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
+
+        DWORD enabled = 0;
+        DWORD enabled_size = sizeof(enabled);
+        if (RegGetValueA(HKEY_CURRENT_USER, key, "ProxyEnable", RRF_RT_REG_DWORD, nullptr, &enabled, &enabled_size) !=
+                ERROR_SUCCESS ||
+            enabled == 0)
+        {
+            return {};
+        }
+
+        char server[512] = {};
+        DWORD server_size = sizeof(server);
+        if (RegGetValueA(HKEY_CURRENT_USER, key, "ProxyServer", RRF_RT_REG_SZ, nullptr, server, &server_size) !=
+            ERROR_SUCCESS)
+        {
+            return {};
+        }
+
+        std::string value(server);
+
+        // Per-scheme form: "http=host:port;https=host:port"
+        size_t https_pos = value.find("https=");
+        if (https_pos != std::string::npos)
+        {
+            value = value.substr(https_pos + 6, value.find(';', https_pos) - https_pos - 6);
+        }
+        else if (value.find('=') != std::string::npos)
+        {
+            return {};
+        }
+
+        if (value.find("://") == std::string::npos)
+        {
+            value = "http://" + value;
+        }
+
+        return value;
+    }
+#endif
 } // namespace
 
 HttpMasterClient::HttpMasterClient(NextClientVersion client_version, std::string url) :
@@ -43,6 +94,16 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
         Session session;
         session.SetUrl(url_);
         session.SetHeader(header);
+
+#ifdef _WIN32
+        std::string proxy = ReadSystemProxy();
+        if (!proxy.empty())
+        {
+            LOG(INFO) << "[HttpMasterClient] Using system proxy " << proxy;
+            session.SetProxy(Proxy{proxy});
+        }
+#endif
+        LOG(INFO) << "[HttpMasterClient] Requesting server list";
 
         // The Steam Web API takes its parameters from the query string and
         // does not accept a request body on GET.
@@ -113,6 +174,8 @@ std::optional<std::vector<MasterServerEntry>> HttpMasterClient_ReadServerList(co
         return std::nullopt;
     }
 
+    LOG(INFO) << "[HttpMasterClient] Server list response: " << response.text.size() << " bytes";
+
     std::optional<std::vector<MasterServerEntry>> server_list = HttpMasterResponse_Parse(response.text);
 
     if (!server_list.has_value())
@@ -120,6 +183,8 @@ std::optional<std::vector<MasterServerEntry>> HttpMasterClient_ReadServerList(co
         LOG(WARNING) << "[HttpMasterClient] Server list response is in no known layout";
         return std::nullopt;
     }
+
+    LOG(INFO) << "[HttpMasterClient] Parsed " << server_list->size() << " servers";
 
     if (server_list->empty())
     {
