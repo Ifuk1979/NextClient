@@ -15,6 +15,7 @@
 #include <vgui/KeyCode.h>
 #include <vgui/IPanel.h>
 #include <KeyValues.h>
+#include "FileSystem.h"
 
 #include <vgui_controls/CheckButton.h>
 #include <vgui_controls/ComboBox.h>
@@ -484,6 +485,20 @@ void CBaseGamesPage::CreateFilters()
     m_pPingFilter->AddItem("#ServerBrowser_LessThan350", NULL);
     m_pPingFilter->AddItem("#ServerBrowser_LessThan600", NULL);
 
+    m_pMasterFilter = new ComboBox(this, "MasterFilter", 2, false);
+    m_pMasterFilter->AddItem("Tsarvar", NULL);
+    m_pMasterFilter->AddItem("Steam Web API", NULL);
+
+    {
+        KeyValues::AutoDelete master_config = KeyValues::AutoDelete("MasterServer");
+        int selected = 1;
+        if (master_config->LoadFromFile(g_pFullFileSystem, "MasterServer.vdf", "PLATFORMCONFIG"))
+        {
+            selected = master_config->GetInt("Selected", 1);
+        }
+        m_pMasterFilter->ActivateItemByRow(selected == 2 ? 1 : 0);
+    }
+
     m_pSecureFilter = new ComboBox(this, "SecureFilter", 3, false);
     m_pSecureFilter->AddItem("#ServerBrowser_All", NULL);
     m_pSecureFilter->AddItem("#ServerBrowser_SecureOnly", NULL);
@@ -895,6 +910,20 @@ void CBaseGamesPage::OnTextChanged(Panel *panel, const char *text)
 
     UpdateFilterSettings();
     ApplyFilters();
+
+    if (panel == m_pMasterFilter)
+    {
+        KeyValues::AutoDelete master_config = KeyValues::AutoDelete("MasterServer");
+        if (master_config->LoadFromFile(g_pFullFileSystem, "MasterServer.vdf", "PLATFORMCONFIG"))
+        {
+            int row = m_pMasterFilter->GetRowByItemId(m_pMasterFilter->GetActiveItem());
+            master_config->SetInt("Selected", row == 1 ? 2 : 1);
+            master_config->SaveToFile(g_pFullFileSystem, "MasterServer.vdf", "PLATFORMCONFIG");
+        }
+        StopRefresh(CancelQueryReason::FilterChanged);
+        GetNewServerList();
+        return;
+    }
 
     if (m_bFiltersVisible && (panel == m_pGameFilter || panel == m_pLocationFilter))
     {

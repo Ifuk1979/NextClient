@@ -199,6 +199,7 @@ private:
     vgui2::TextEntry *m_pMapFilter{};
     vgui2::ComboBox *m_pPingFilter{};
     vgui2::ComboBox *m_pSecureFilter{};
+    vgui2::ComboBox *m_pMasterFilter{};
     vgui2::CheckButton *m_pNoFullServersFilterCheck{};
     vgui2::CheckButton *m_pNoEmptyServersFilterCheck{};
     vgui2::CheckButton *m_pNoPasswordFilterCheck{};
