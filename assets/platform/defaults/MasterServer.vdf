@@ -18,5 +18,14 @@
 			"site"		"https://tsarvar.com/"
 			"region"		"0xFF"
 		}
+		"SteamWebApi"
+		{
+			// Replace YOUR_STEAM_WEB_API_KEY with your own key and set
+			// "Selected" to "2" to list Asia-region servers from the
+			// Steam Web API instead of a community master server.
+			"address"		"https://api.steampowered.com/IGameServersService/GetServerList/v1/?key=YOUR_STEAM_WEB_API_KEY&filter=\\appid\\10&limit=10000"
+			"site"		""
+			"region"		"0x04"
+		}
 	}
 }

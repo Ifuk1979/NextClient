@@ -43,7 +43,13 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
         Session session;
         session.SetUrl(url_);
         session.SetHeader(header);
-        session.SetBody(Body("{\"method\": \"server_list\", \"data\": {\"extended\": true}}"));
+
+        // The Steam Web API takes its parameters from the query string and
+        // does not accept a request body on GET.
+        if (url_.find("api.steampowered.com") == std::string::npos)
+        {
+            session.SetBody(Body("{\"method\": \"server_list\", \"data\": {\"extended\": true}}"));
+        }
         session.SetConnectTimeout(kConnectTimeout);
         session.SetTimeout(kTimeout);
         session.SetProgressCallback(ProgressCallback([cancellation_token](cpr_pf_arg_t, cpr_pf_arg_t, cpr_pf_arg_t, cpr_pf_arg_t, intptr_t)
