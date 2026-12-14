@@ -66,11 +66,9 @@ void MasterClientFactory::LoadConfigIfNeeded()
 {
     NCL_PROFILE_SCOPE();
 
-    if (config_loaded_)
-    {
-        return;
-    }
-
+    // Reload every time so the server browser master selector takes
+    // effect on the next refresh without restarting the game.
+    config_ = MasterServerConfig{};
     config_loaded_ = true;
 
     KeyValues::AutoDelete config = KeyValues::AutoDelete("MasterServer");

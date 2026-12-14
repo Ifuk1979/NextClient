@@ -366,4 +366,43 @@
 		"Default"		"0"
 	}
 
+
+	"MasterFilter"
+	{
+		"ControlName"		"ComboBox"
+		"fieldName"		"MasterFilter"
+		"xpos"		"60"
+		"ypos"		"210"
+		"wide"		"164"
+		"tall"		"24"
+		"AutoResize"		"0"
+		"PinCorner"		"2"
+		"visible"		"1"
+		"enabled"		"1"
+		"tabPosition"		"3"
+		"paintbackground"		"1"
+		"textHidden"		"0"
+		"editable"		"0"
+		"maxchars"		"-1"
+		"NumericInputOnly"		"0"
+		"unicode"		"0"
+	}
+	"MasterFilterLabel"
+	{
+		"ControlName"		"Label"
+		"fieldName"		"MasterFilterLabel"
+		"xpos"		"0"
+		"ypos"		"210"
+		"wide"		"56"
+		"tall"		"24"
+		"AutoResize"		"0"
+		"PinCorner"		"2"
+		"visible"		"1"
+		"enabled"		"1"
+		"tabPosition"		"0"
+		"paintbackground"		"1"
+		"labelText"		"Master"
+		"textAlignment"		"east"
+		"wrap"		"0"
+	}
 }
