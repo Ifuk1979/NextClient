@@ -5,8 +5,12 @@
 #include "HudBase.h"
 #include <ncl_math/color.h>
 #include <goldsrc/client_api.h>
-#include <crosshair/crosshair.h>
 #include <goldsrc/cvar.h>
+
+namespace crosshair
+{
+struct Style;
+}
 
 class HudCrosshair : public HudBase, public nitroapi::NitroApiHelper
 {
