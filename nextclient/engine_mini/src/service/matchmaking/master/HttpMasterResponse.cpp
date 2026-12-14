@@ -128,6 +128,74 @@ namespace
         return result;
     }
 
+    // Steam Web API IGameServersService/GetServerList layout:
+    // {"response":{"servers":[{"addr":"1.2.3.4:27015","region":4,...}]}}
+    // Only the Asia region is kept; querying every returned server would take
+    // minutes, and the country is resolved from the address by GeoIP.
+    std::optional<std::vector<MasterServerEntry>> ParseSteamWebApi(std::string_view body)
+    {
+        constexpr int64_t kAsiaRegion = 4;
+
+        tao::json::events::limit_nesting_depth<tao::json::events::to_value, kMaxJsonNestingDepth> root;
+
+        try
+        {
+            tao::json::events::from_string(root, body);
+        }
+        catch (const std::exception& e)
+        {
+            LOG(WARNING) << "[HttpMasterResponse] Malformed JSON server list: " << e.what();
+            return std::nullopt;
+        }
+
+        if (!root.value.is_object())
+        {
+            return std::nullopt;
+        }
+
+        const tao::json::value* response = root.value.find("response");
+
+        if (response == nullptr || !response->is_object())
+        {
+            return std::nullopt;
+        }
+
+        const tao::json::value* servers = response->find("servers");
+
+        if (servers == nullptr || !servers->is_array())
+        {
+            return std::nullopt;
+        }
+
+        std::vector<MasterServerEntry> result;
+
+        for (const tao::json::value& item : servers->get_array())
+        {
+            if (!item.is_object())
+            {
+                continue;
+            }
+
+            const tao::json::value* region = item.find("region");
+
+            if (region == nullptr || !region->is_integer() || region->get_signed() != kAsiaRegion)
+            {
+                continue;
+            }
+
+            MasterServerEntry entry;
+
+            if (!ParseAddress(ReadString(item, "addr"), entry.address) || !entry.address.IsValid())
+            {
+                continue;
+            }
+
+            result.push_back(std::move(entry));
+        }
+
+        return result;
+    }
+
     std::optional<std::vector<MasterServerEntry>> ParseLines(std::string_view body)
     {
         std::vector<MasterServerEntry> result;
@@ -179,6 +247,11 @@ std::optional<std::vector<MasterServerEntry>> HttpMasterResponse_Parse(std::stri
     if (content.starts_with('['))
     {
         return ParseJson(content);
+    }
+
+    if (content.starts_with('{'))
+    {
+        return ParseSteamWebApi(content);
     }
 
     return ParseLines(content);
