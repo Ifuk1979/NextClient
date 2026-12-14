@@ -161,14 +161,19 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
 #ifdef _WIN32
         if (url_.find("api.steampowered.com") != std::string::npos)
         {
-            LOG(INFO) << "[HttpMasterClient] Requesting server list via WinHTTP";
-            Response winhttp_response;
-            long status = 0;
-            if (FetchWinHttp(url_, winhttp_response.text, status))
+            // Direct access is intermittent on CN networks; retry a few times.
+            for (int attempt = 1; attempt <= 3; attempt++)
             {
-                winhttp_response.status_code = status;
-                return winhttp_response;
+                LOG(INFO) << "[HttpMasterClient] Requesting server list via WinHTTP, attempt " << attempt;
+                Response winhttp_response;
+                long status = 0;
+                if (FetchWinHttp(url_, winhttp_response.text, status))
+                {
+                    winhttp_response.status_code = status;
+                    return winhttp_response;
+                }
             }
+            Response winhttp_response;
             winhttp_response.error.code = cpr::ErrorCode::OPERATION_TIMEDOUT;
             winhttp_response.error.message = "WinHTTP request failed";
             return winhttp_response;

@@ -1,5 +1,6 @@
 #include "HttpMasterResponse.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <string>
@@ -129,12 +130,13 @@ namespace
     }
 
     // Steam Web API IGameServersService/GetServerList layout:
-    // {"response":{"servers":[{"addr":"1.2.3.4:27015","region":4,...}]}}
-    // Only the Asia region is kept; querying every returned server would take
-    // minutes, and the country is resolved from the address by GeoIP.
+    // {"response":{"servers":[{"addr":"1.2.3.4:27015","region":4,"players":10,...}]}}
+    // Many CN servers do not report the Asia region, so filtering by region
+    // drops them; keep the most populated servers instead and let GeoIP
+    // resolve the country from the address.
     std::optional<std::vector<MasterServerEntry>> ParseSteamWebApi(std::string_view body)
     {
-        constexpr uint64_t kAsiaRegion = 4;
+        constexpr size_t kMaxServers = 2000;
 
         tao::json::events::limit_nesting_depth<tao::json::events::to_value, kMaxJsonNestingDepth> root;
 
@@ -167,20 +169,11 @@ namespace
             return std::nullopt;
         }
 
-        std::vector<MasterServerEntry> result;
+        std::vector<std::pair<uint64_t, MasterServerEntry>> ranked;
 
         for (const tao::json::value& item : servers->get_array())
         {
             if (!item.is_object())
-            {
-                continue;
-            }
-
-            const tao::json::value* region = item.find("region");
-
-            // Positive JSON numbers are stored unsigned; get_signed() on
-            // them throws, which silently killed the parse thread.
-            if (region == nullptr || !region->is_unsigned() || region->get_unsigned() != kAsiaRegion)
             {
                 continue;
             }
@@ -192,6 +185,25 @@ namespace
                 continue;
             }
 
+            // Positive JSON numbers are stored unsigned; get_signed() on
+            // them throws, which silently killed the parse thread.
+            const tao::json::value* players = item.find("players");
+            uint64_t player_count = players != nullptr && players->is_unsigned() ? players->get_unsigned() : 0;
+
+            ranked.emplace_back(player_count, std::move(entry));
+        }
+
+        std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+
+        if (ranked.size() > kMaxServers)
+        {
+            ranked.resize(kMaxServers);
+        }
+
+        std::vector<MasterServerEntry> result;
+        result.reserve(ranked.size());
+        for (auto& [player_count, entry] : ranked)
+        {
             result.push_back(std::move(entry));
         }
 

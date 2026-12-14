@@ -181,7 +181,7 @@ TEST(HttpMasterResponseTest, NestedMembersOfAnEntryAreIgnored)
     EXPECT_EQ(entries[0].address, Address("1.2.3.4:27015"));
 }
 
-TEST(HttpMasterResponseTest, SteamWebApiKeepsOnlyAsiaRegion)
+TEST(HttpMasterResponseTest, SteamWebApiRanksByPlayers)
 {
     std::vector<MasterServerEntry> entries = ParseList(
         R"({"response":{"servers":[)"
@@ -189,9 +189,10 @@ TEST(HttpMasterResponseTest, SteamWebApiKeepsOnlyAsiaRegion)
         R"({"addr":"5.6.7.8:27015","region":3,"players":20},)"
         R"({"addr":"9.10.11.12:27016","region":4,"players":0}]}})");
 
-    ASSERT_EQ(entries.size(), 2u);
-    EXPECT_EQ(entries[0].address, Address("1.2.3.4:27015"));
-    EXPECT_EQ(entries[1].address, Address("9.10.11.12:27016"));
+    ASSERT_EQ(entries.size(), 3u);
+    EXPECT_EQ(entries[0].address, Address("5.6.7.8:27015"));
+    EXPECT_EQ(entries[1].address, Address("1.2.3.4:27015"));
+    EXPECT_EQ(entries[2].address, Address("9.10.11.12:27016"));
 }
 
 TEST(HttpMasterResponseTest, SteamWebApiWithoutServersIsNotAServerList)
