@@ -85,6 +85,21 @@ private:
     int saved_lag_style_{};
     CCvarToggleCheckButton* crosshair_translucent_check_{};
     CCvarToggleCheckButton* crosshair_dynamic_check_{};
+    CCvarToggleCheckButton* crosshair_recoil_check_{};
+    CCvarToggleCheckButton* crosshair_sniper_check_{};
+
+    CCvarSlider* crosshair_length_slider_{};
+    vgui2::TextEntry* crosshair_length_text_{};
+    CCvarSlider* crosshair_thickness_slider_{};
+    vgui2::TextEntry* crosshair_thickness_text_{};
+    CCvarSlider* crosshair_gap_slider_{};
+    vgui2::TextEntry* crosshair_gap_text_{};
+    CCvarSlider* crosshair_outline_slider_{};
+    vgui2::TextEntry* crosshair_outline_text_{};
+    CCvarSlider* crosshair_dot_slider_{};
+    vgui2::TextEntry* crosshair_dot_text_{};
+    CCvarSlider* crosshair_alpha_slider_{};
+    vgui2::TextEntry* crosshair_alpha_text_{};
 
     vgui2::ComboBox* style_combo_{};
     CCvarSlider* bob_slider_{};

@@ -74,6 +74,14 @@ If you publish a build of your client based on NextClient, use a distinct name f
 | camera_movement_interp | 0             | Yes                         | Smooths out camera movement when switching weapons. Recommended value is 0.1. Set to 0 to disable smoothing. |
 | viewmodel_fov | 90            | Yes                         | Min: 70<br/>Max: 100 |
 | cl_crosshair_type | 0             | Yes                         | Crosshair type. 0 - crosshair, 1 - T-shaped, 2 - circle, 3 - dot. |
+| cl_crosshair_thickness | 1 | No | Crosshair bar thickness in pixels. |
+| cl_crosshair_length | 0 | No | Added to the crosshair bar length; negative values shorten it. |
+| cl_crosshair_gap | 0 | No | Added to the crosshair gap; negative values close it. |
+| cl_crosshair_outline | 0 | No | Black outline width around the crosshair. |
+| cl_crosshair_dot | 0 | No | Centre dot size in pixels; 0 disables it. |
+| cl_crosshair_alpha | 0 | No | Fixed crosshair opacity from 1 to 255; 0 keeps the firing fade. |
+| cl_crosshair_recoil | 1 | No | Expand the crosshair while firing. |
+| cl_crosshair_sniper | 0 | No | Show the crosshair for unscoped sniper rifles. |
 | cl_bob_camera | 1             | Yes                         | View origin bob, does nothing with cl_bobstyle 2. |
 | cl_bobstyle | 0             | Yes                         | 0 for default bob, 1 for old style bob and 2 for CS:GO style bob. |
 | cl_bobamt_vert | 0\.13         | Yes                         | Vertical scale for CS:GO style bob. |

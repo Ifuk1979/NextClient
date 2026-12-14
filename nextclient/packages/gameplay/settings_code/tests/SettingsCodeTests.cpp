@@ -18,6 +18,14 @@ namespace
         values[kCrosshairColorB] = 128;
         values[kCrosshairTranslucent] = 0;
         values[kDynamicCrosshair] = 1;
+        values[kCrosshairThickness] = 3;
+        values[kCrosshairLength] = 6;
+        values[kCrosshairGap] = -2;
+        values[kCrosshairOutline] = 1;
+        values[kCrosshairDot] = 3;
+        values[kCrosshairAlpha] = 200;
+        values[kCrosshairRecoil] = 0;
+        values[kCrosshairSniper] = 1;
         values[kBobStyle] = 2;
         values[kBob] = 0.037f;
         values[kBobCycle] = 0.8f;
@@ -82,7 +90,7 @@ TEST(SettingsCode, IsShortAndStable)
 
     EXPECT_TRUE(code.starts_with("NCL-"));
     EXPECT_EQ(code.find_first_of("+/="), std::string::npos);
-    EXPECT_LE(code.size(), 40u);
+    EXPECT_LE(code.size(), 48u);
     EXPECT_EQ(code, Encode(SomeValues(), kAllSections));
 }
 
@@ -130,9 +138,23 @@ TEST(SettingsCode, RejectsDamagedCodes)
     EXPECT_FALSE(Decode("hello"));
 }
 
+TEST(SettingsCode, DecodesVersion1WithFineCrosshairDefaults)
+{
+    // The all-sections code SomeValues produced before the fine crosshair fields existed.
+    std::optional<Decoded> decoded = Decode("NCL-H_P8AgGlRrRqBCisfgA9dS4lMNLFQP0");
+
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(decoded->sections, kAllSections);
+    EXPECT_FLOAT_EQ(decoded->values[kCrosshairType], 3);
+    EXPECT_FLOAT_EQ(decoded->values[kCrosshairThickness], 1);
+    EXPECT_FLOAT_EQ(decoded->values[kCrosshairLength], 0);
+    EXPECT_FLOAT_EQ(decoded->values[kCrosshairRecoil], 1);
+    EXPECT_FLOAT_EQ(decoded->values[kBobCamera], 1);
+}
+
 TEST(SettingsCode, RejectsOtherVersions)
 {
-    // version 2, no sections, then the CRC-8 of that byte pair: 0x20 0x00 0xAE
-    EXPECT_FALSE(Decode("NCL-IACu"));
+    // version 3, no sections, then the CRC-8 of that byte pair: 0x30 0x00 0xF9
+    EXPECT_FALSE(Decode("NCL-MAD5"));
     EXPECT_TRUE(Decode(Encode(SomeValues(), 0)));
 }
