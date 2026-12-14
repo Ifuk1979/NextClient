@@ -116,6 +116,7 @@ if (WIN32)
     target_link_libraries(${PROJECT_NAME} ${TARGET_LIBRARIES_SCOPE}
             crypt32
             advapi32
+            winhttp
             wbemuuid
             ole32
             oleaut32

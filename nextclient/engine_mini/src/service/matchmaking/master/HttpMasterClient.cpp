@@ -2,6 +2,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <winhttp.h>
 #endif
 
 #include <utility>
@@ -65,6 +66,78 @@ namespace
 
         return value;
     }
+    // WinHTTP with automatic proxy, the same path CS-OpenClient-CN uses:
+    // it resolves and connects where libcurl direct times out on CN
+    // networks, with no proxy program running.
+    bool FetchWinHttp(const std::string& url, std::string& body, long& status)
+    {
+        const std::string prefix = "https://";
+        if (!url.starts_with(prefix))
+        {
+            return false;
+        }
+
+        std::string rest = url.substr(prefix.size());
+        size_t slash = rest.find('/');
+        std::string host = rest.substr(0, slash);
+        std::string path = slash == std::string::npos ? "/" : rest.substr(slash);
+        std::wstring wide_host(host.begin(), host.end());
+        std::wstring wide_path(path.begin(), path.end());
+
+        HINTERNET session = WinHttpOpen(
+            L"NextClient", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        if (session == nullptr)
+        {
+            return false;
+        }
+        WinHttpSetTimeouts(session, 5000, 5000, 10000, 15000);
+
+        HINTERNET connect = WinHttpConnect(session, wide_host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
+        HINTERNET request = connect != nullptr
+            ? WinHttpOpenRequest(
+                  connect, L"GET", wide_path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                  WINHTTP_FLAG_SECURE)
+            : nullptr;
+
+        bool ok = request != nullptr &&
+            WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+            WinHttpReceiveResponse(request, nullptr);
+
+        if (ok)
+        {
+            DWORD status_code = 0;
+            DWORD status_size = sizeof(status_code);
+            WinHttpQueryHeaders(
+                request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status_code, &status_size,
+                nullptr);
+            status = static_cast<long>(status_code);
+
+            char buffer[16384];
+            DWORD read = 0;
+            while (body.size() <= kMaxResponseBytes &&
+                   WinHttpReadData(request, buffer, sizeof(buffer), &read) && read > 0)
+            {
+                body.append(buffer, read);
+            }
+            ok = body.size() <= kMaxResponseBytes;
+        }
+        else
+        {
+            LOG(WARNING) << "[HttpMasterClient] WinHTTP request failed: " << GetLastError();
+        }
+
+        if (request != nullptr)
+        {
+            WinHttpCloseHandle(request);
+        }
+        if (connect != nullptr)
+        {
+            WinHttpCloseHandle(connect);
+        }
+        WinHttpCloseHandle(session);
+
+        return ok;
+    }
 #endif
 } // namespace
 
@@ -85,6 +158,22 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
 {
     Response response = co_await TaskCoro::RunIO([this, cancellation_token]
     {
+#ifdef _WIN32
+        if (url_.find("api.steampowered.com") != std::string::npos)
+        {
+            LOG(INFO) << "[HttpMasterClient] Requesting server list via WinHTTP";
+            Response winhttp_response;
+            long status = 0;
+            if (FetchWinHttp(url_, winhttp_response.text, status))
+            {
+                winhttp_response.status_code = status;
+                return winhttp_response;
+            }
+            winhttp_response.error.code = cpr::ErrorCode::OPERATION_TIMEDOUT;
+            winhttp_response.error.message = "WinHTTP request failed";
+            return winhttp_response;
+        }
+#endif
         Header header;
         for (auto& [key, value] : headers_)
         {
@@ -176,7 +265,16 @@ std::optional<std::vector<MasterServerEntry>> HttpMasterClient_ReadServerList(co
 
     LOG(INFO) << "[HttpMasterClient] Server list response: " << response.text.size() << " bytes";
 
-    std::optional<std::vector<MasterServerEntry>> server_list = HttpMasterResponse_Parse(response.text);
+    std::optional<std::vector<MasterServerEntry>> server_list;
+    try
+    {
+        server_list = HttpMasterResponse_Parse(response.text);
+    }
+    catch (const std::exception& e)
+    {
+        LOG(WARNING) << "[HttpMasterClient] Server list parse failed: " << e.what();
+        return std::nullopt;
+    }
 
     if (!server_list.has_value())
     {

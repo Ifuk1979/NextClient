@@ -134,7 +134,7 @@ namespace
     // minutes, and the country is resolved from the address by GeoIP.
     std::optional<std::vector<MasterServerEntry>> ParseSteamWebApi(std::string_view body)
     {
-        constexpr int64_t kAsiaRegion = 4;
+        constexpr uint64_t kAsiaRegion = 4;
 
         tao::json::events::limit_nesting_depth<tao::json::events::to_value, kMaxJsonNestingDepth> root;
 
@@ -178,7 +178,9 @@ namespace
 
             const tao::json::value* region = item.find("region");
 
-            if (region == nullptr || !region->is_integer() || region->get_signed() != kAsiaRegion)
+            // Positive JSON numbers are stored unsigned; get_signed() on
+            // them throws, which silently killed the parse thread.
+            if (region == nullptr || !region->is_unsigned() || region->get_unsigned() != kAsiaRegion)
             {
                 continue;
             }
