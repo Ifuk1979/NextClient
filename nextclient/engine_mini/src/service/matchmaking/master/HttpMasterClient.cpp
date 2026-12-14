@@ -100,7 +100,7 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
         if (!proxy.empty())
         {
             LOG(INFO) << "[HttpMasterClient] Using system proxy " << proxy;
-            session.SetProxy(Proxy{proxy});
+            session.SetProxies(Proxies{{"https", proxy}, {"http", proxy}});
         }
 #endif
         LOG(INFO) << "[HttpMasterClient] Requesting server list";
