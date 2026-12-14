@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include <crosshair/crosshair.h>
 #include <goldsrc/cvar.h>
 #include <ncl_math/color.h>
 #include <next_engine_mini/ScenePreviewInterface.h>
@@ -34,6 +35,7 @@ struct CrosshairParams
     int size_index;  // into crosshair::kSizes
     bool translucent;
     bool dynamic;
+    crosshair::Style style;
 };
 
 // Extra motion the preview runs to make the active settings tab readable.
@@ -42,6 +44,7 @@ enum class PreviewDemo
     kNone,
     kLag,           // camera looks left and right so the viewmodel lag shows
     kWeaponSwitch,  // periodic rifle/pistol switch with a draw animation and a camera kick
+    kCrosshairFire, // periodic burst so recoil expansion and alpha fade can be previewed
 };
 
 enum class PreviewMove
@@ -114,6 +117,8 @@ class CBobPreviewPanel : public vgui2::Panel
     {
         int gap{};
         float distance{};
+        int alpha = 255;
+        int shots{};
     };
 
 private:

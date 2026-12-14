@@ -273,9 +273,43 @@ void CBobPreviewPanel::AdvanceSimulation()
     if (crosshair_.dynamic && movement_.speed > crosshair::kRifleRunSpeed)
         spread_.gap = static_cast<int>(spread_.gap * crosshair::kRunSpread);
 
+    bool fired = false;
+    if (demo_ == PreviewDemo::kCrosshairFire)
+    {
+        double cycle = fmod(sim_time_, 3.0);
+        int shot_count = cycle >= 1.0 ? std::min(7, static_cast<int>((cycle - 1.0) / 0.1) + 1) : 0;
+
+        if (cycle < 1.0)
+        {
+            spread_.shots = 0;
+        }
+
+        while (spread_.shots < shot_count)
+        {
+            spread_.shots++;
+            fired = true;
+
+            if (crosshair_.style.recoil)
+            {
+                spread_.distance = std::min(15.0f, spread_.distance + 4.0f);
+            }
+
+            spread_.alpha = std::max(120, spread_.alpha - 40);
+        }
+    }
+    else
+    {
+        spread_.shots = 0;
+    }
+
     spread_.distance = crosshair::Decay(spread_.distance, frametime);
     if (spread_.distance < spread_.gap)
         spread_.distance = static_cast<float>(spread_.gap);
+
+    if (!fired)
+    {
+        spread_.alpha = std::min(255, spread_.alpha + std::max(1, static_cast<int>(200.0f * frametime)));
+    }
 
     AdvanceCamera(frametime);
     AdvanceLag(frametime);
@@ -622,6 +656,8 @@ void CBobPreviewPanel::DrawCrosshair()
     int r = crosshair_.color.r;
     int g = crosshair_.color.g;
     int b = crosshair_.color.b;
+    crosshair::Style style = crosshair::ClampStyle(crosshair_.style);
+    int alpha = crosshair::EffectiveAlpha(style.alpha, spread_.alpha);
 
     int screen_wide = 0;
     int screen_tall = 0;
@@ -633,12 +669,12 @@ void CBobPreviewPanel::DrawCrosshair()
 
     int scale_base = crosshair::ScaleBase(std::clamp(crosshair_.size_index, 0, crosshair::kSizeCount - 1), screen_wide);
 
-    int bar_size = crosshair::BarSize(spread_.distance, spread_.gap);
-    float distance = spread_.distance;
+    int bar_size = crosshair::AdjustedBarSize(spread_.distance, spread_.gap, style.length);
+    float distance = crosshair::AdjustedDistance(spread_.distance, style.gap);
 
     if (screen_wide != scale_base)
     {
-        distance = crosshair::ScaledDistance(spread_.distance, screen_wide, scale_base);
+        distance = crosshair::ScaledDistance(distance, screen_wide, scale_base);
         bar_size = crosshair::ScaledBarSize(bar_size, screen_wide, scale_base);
     }
 
@@ -646,17 +682,30 @@ void CBobPreviewPanel::DrawCrosshair()
     // rather than blending with them. The surface offers no additive fill and its additive
     // line draw does not reach the screen here, so the sum is worked out instead: the
     // centre of the view looks down the corridor, so the far wall is what it lands on.
+    int draw_alpha = alpha;
     if (crosshair_.translucent)
     {
-        r = std::min(255, r + kColorFarWall.r());
-        g = std::min(255, g + kColorFarWall.g());
-        b = std::min(255, b + kColorFarWall.b());
+        r = std::min(255, r * alpha / 255 + kColorFarWall.r());
+        g = std::min(255, g * alpha / 255 + kColorFarWall.g());
+        b = std::min(255, b * alpha / 255 + kColorFarWall.b());
+        draw_alpha = 255;
     }
 
-    vgui2::surface()->DrawSetColor(Color(r, g, b, 255));
+    auto fill = [&](int x, int y, int w, int h, bool outline) {
+        if (outline)
+        {
+            vgui2::surface()->DrawSetColor(Color(0, 0, 0, alpha));
+        }
+        else
+        {
+            vgui2::surface()->DrawSetColor(Color(r, g, b, draw_alpha));
+        }
 
-    auto fill = [](int x, int y, int w, int h) {
         vgui2::surface()->DrawFilledRect(x, y, x + w, y + h);
+    };
+
+    auto fill_rect = [&](const crosshair::Rect& rect) {
+        fill(rect.x, rect.y, rect.wide, rect.tall, rect.outline);
     };
 
     int type = std::clamp(crosshair_.type, 0, crosshair::kTypeCount - 1);
@@ -665,34 +714,67 @@ void CBobPreviewPanel::DrawCrosshair()
     {
         float radius = static_cast<float>(bar_size / 2) + distance;
         int count = static_cast<int>(cosf(ncl_math::kPi / 4.0f) * radius + 0.5f);
+        int before = (style.thickness - 1) / 2;
 
-        for (int i = 0; i < count; i++)
+        for (int pass = style.outline > 0 ? 0 : 1; pass < 2; pass++)
         {
-            int size = static_cast<int>(sqrtf(std::max(0.0f, radius * radius - static_cast<float>(i * i))));
+            int size = style.thickness + (pass == 0 ? 2 * style.outline : 0);
+            int offset = before + (pass == 0 ? style.outline : 0);
 
-            fill(center_x + i, center_y + size, 1, 1);
-            fill(center_x + i, center_y - size, 1, 1);
-            fill(center_x - i, center_y + size, 1, 1);
-            fill(center_x - i, center_y - size, 1, 1);
-            fill(center_x + size, center_y + i, 1, 1);
-            fill(center_x + size, center_y - i, 1, 1);
-            fill(center_x - size, center_y + i, 1, 1);
-            fill(center_x - size, center_y - i, 1, 1);
+            for (int i = 0; i < count; i++)
+            {
+                int y = static_cast<int>(sqrtf(std::max(0.0f, radius * radius - static_cast<float>(i * i))));
+                const int points[8][2] = {
+                    {center_x + i, center_y + y},
+                    {center_x + i, center_y - y},
+                    {center_x - i, center_y + y},
+                    {center_x - i, center_y - y},
+                    {center_x + y, center_y + i},
+                    {center_x + y, center_y - i},
+                    {center_x - y, center_y + i},
+                    {center_x - y, center_y - i},
+                };
+
+                for (const auto& point : points)
+                {
+                    fill(point[0] - offset, point[1] - offset, size, size, pass == 0);
+                }
+            }
+        }
+
+        if (style.dot > 0)
+        {
+            crosshair::Style dot_style = style;
+            dot_style.thickness = 1;
+            crosshair::Rect rects[crosshair::kMaxRects];
+            int rect_count = crosshair::BuildBars(center_x, center_y, 0, 0, dot_style, false, rects);
+
+            for (int i = 0; i < rect_count; i++)
+            {
+                fill_rect(rects[i]);
+            }
         }
     }
     else if (type == crosshair::kTypeDot)
     {
-        fill(center_x - 1, center_y - 1, 3, 3);
+        crosshair::Style dot_style = style;
+        dot_style.dot = std::max(3, style.dot);
+        crosshair::Rect rects[crosshair::kMaxRects];
+        int rect_count = crosshair::BuildBars(center_x, center_y, 0, 0, dot_style, false, rects);
+
+        for (int i = 0; i < rect_count; i++)
+        {
+            fill_rect(rects[i]);
+        }
     }
     else
     {
-        int gap = static_cast<int>(distance);
+        crosshair::Rect rects[crosshair::kMaxRects];
+        int rect_count = crosshair::BuildBars(center_x, center_y, static_cast<int>(distance), bar_size, style, type == crosshair::kTypeT, rects);
 
-        fill(center_x + gap, center_y, bar_size, 1);
-        fill(center_x - gap - bar_size + 1, center_y, bar_size, 1);
-        fill(center_x, center_y + gap, 1, bar_size);
-
-        if (type != crosshair::kTypeT)
-            fill(center_x, center_y - gap - bar_size + 1, 1, bar_size);
+        for (int i = 0; i < rect_count; i++)
+        {
+            fill_rect(rects[i]);
+        }
     }
 }

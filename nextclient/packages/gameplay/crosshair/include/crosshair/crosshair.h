@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 
@@ -111,5 +112,110 @@ namespace crosshair
     inline int ScaledBarSize(int bar_size, int screen_wide, int scale_base)
     {
         return screen_wide * bar_size / scale_base;
+    }
+
+    // Fine shape adjustments layered over the stock bars. Length and gap are offsets in
+    // scale-base pixels; alpha 0 keeps the firing fade, any other value fixes opacity.
+    struct Style
+    {
+        int thickness = 1;
+        int length{};
+        int gap{};
+        int outline{};
+        int dot{};
+        int alpha{};
+        bool recoil = true;
+    };
+
+    struct Rect
+    {
+        int x;
+        int y;
+        int wide;
+        int tall;
+        bool outline;
+    };
+
+    inline constexpr int kMaxRects = 10;
+
+    inline Style ClampStyle(Style style)
+    {
+        style.thickness = std::clamp(style.thickness, 1, 16);
+        style.length = std::clamp(style.length, -32, 64);
+        style.gap = std::clamp(style.gap, -32, 64);
+        style.outline = std::clamp(style.outline, 0, 4);
+        style.dot = std::clamp(style.dot, 0, 16);
+        style.alpha = std::clamp(style.alpha, 0, 255);
+        return style;
+    }
+
+    inline float AdjustedDistance(float distance, int gap_offset)
+    {
+        return std::max(0.0f, distance + static_cast<float>(gap_offset));
+    }
+
+    inline int AdjustedBarSize(float distance, int resting_gap, int length_offset)
+    {
+        return std::max(0, BarSize(distance, resting_gap) + length_offset);
+    }
+
+    inline int EffectiveAlpha(int fixed_alpha, int fading_alpha)
+    {
+        return fixed_alpha > 0 ? std::clamp(fixed_alpha, 1, 255) : std::clamp(fading_alpha, 0, 255);
+    }
+
+    // Rectangles for a cross or T shape, outline first so it never covers the bars.
+    // Gap and length are already scaled to screen pixels. Thickness grows around the
+    // stock one-pixel centre lines, keeping both sides as even as the pixel grid allows.
+    inline int BuildBars(int center_x, int center_y, int gap, int length, const Style& raw_style, bool t_shape, Rect* out)
+    {
+        Style style = ClampStyle(raw_style);
+        int before = (style.thickness - 1) / 2;
+        int after = style.thickness / 2;
+
+        Rect parts[5];
+        int part_count = 0;
+
+        if (length > 0)
+        {
+            parts[part_count++] = {center_x - before - gap - length + 1, center_y - before, length, style.thickness, false};
+            parts[part_count++] = {center_x + after + gap, center_y - before, length, style.thickness, false};
+
+            if (!t_shape)
+            {
+                parts[part_count++] = {center_x - before, center_y - before - gap - length + 1, style.thickness, length, false};
+            }
+
+            parts[part_count++] = {center_x - before, center_y + after + gap, style.thickness, length, false};
+        }
+
+        if (style.dot > 0)
+        {
+            int offset = (style.dot - 1) / 2;
+            parts[part_count++] = {center_x - offset, center_y - offset, style.dot, style.dot, false};
+        }
+
+        int count = 0;
+
+        if (style.outline > 0)
+        {
+            for (int i = 0; i < part_count; i++)
+            {
+                out[count++] = {
+                    parts[i].x - style.outline,
+                    parts[i].y - style.outline,
+                    parts[i].wide + 2 * style.outline,
+                    parts[i].tall + 2 * style.outline,
+                    true,
+                };
+            }
+        }
+
+        for (int i = 0; i < part_count; i++)
+        {
+            out[count++] = parts[i];
+        }
+
+        return count;
     }
 }

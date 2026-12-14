@@ -5,6 +5,7 @@
 #include "HudBase.h"
 #include <ncl_math/color.h>
 #include <goldsrc/client_api.h>
+#include <crosshair/crosshair.h>
 #include <goldsrc/cvar.h>
 
 class HudCrosshair : public HudBase, public nitroapi::NitroApiHelper
@@ -14,6 +15,14 @@ class HudCrosshair : public HudBase, public nitroapi::NitroApiHelper
     goldsrc::SCREENINFO screeninfo_;
 
     goldsrc::cvar_t* cl_crosshair_type_;
+    goldsrc::cvar_t* cl_crosshair_thickness_;
+    goldsrc::cvar_t* cl_crosshair_length_;
+    goldsrc::cvar_t* cl_crosshair_gap_;
+    goldsrc::cvar_t* cl_crosshair_outline_;
+    goldsrc::cvar_t* cl_crosshair_dot_;
+    goldsrc::cvar_t* cl_crosshair_alpha_;
+    goldsrc::cvar_t* cl_crosshair_recoil_;
+    goldsrc::cvar_t* cl_crosshair_sniper_;
     goldsrc::cvar_t* cl_dynamiccrosshair_;
     goldsrc::cvar_t* cl_crosshair_color_;
     goldsrc::cvar_t* cl_crosshair_size_;
@@ -28,7 +37,10 @@ class HudCrosshair : public HudBase, public nitroapi::NitroApiHelper
     char m_szLastCrosshairSize[16]{};
     int m_iAmmoLastCheck{};
     float m_flCrosshairDistance{};
+    int m_iCrosshairAlpha = 255;
     int m_iCrosshairScaleBase{};
+    float m_flLastStockDrawTime = -1.0f;
+    bool m_bStockDrawn{};
 
 public:
     explicit HudCrosshair(nitroapi::NitroApiInterface* nitro_api);
@@ -36,6 +48,7 @@ public:
 
     void Init() override;
     void VidInit() override;
+    void Draw(float time) override;
 
 private:
     int get_center_x() const;
@@ -47,5 +60,6 @@ private:
     void CalculateCrosshairColor();
     void CalculateCrosshairDrawMode();
 
-    void DrawCrosshairEx(int iBarSize, float flCrosshairDistance, bool bAdditive, ncl_math::Color color);
+    crosshair::Style GetStyle() const;
+    void DrawCrosshairEx(int iBarSize, float flCrosshairDistance, bool bAdditive, ncl_math::Color color, const crosshair::Style& style);
 };

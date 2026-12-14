@@ -22,6 +22,20 @@ endforeach ()
 
 project(NextClient VERSION 2.6.0)
 
+# Fine-crosshair labels are stored as a UTF-8 script because the localization
+# assets themselves are UTF-16. Patch them before assets are installed.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if (Python3_Interpreter_FOUND)
+    execute_process(
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/apply_crosshair_localization.py" "${CMAKE_CURRENT_SOURCE_DIR}"
+            RESULT_VARIABLE NEXTCLIENT_LOCALIZATION_RESULT)
+    if (NOT NEXTCLIENT_LOCALIZATION_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply fine-crosshair localization labels")
+    endif ()
+else ()
+    message(WARNING "Python3 not found: fine-crosshair localization labels will be missing")
+endif ()
+
 set(NEXTCLIENT_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 include(cmake/NextClientProfiling.cmake)
 

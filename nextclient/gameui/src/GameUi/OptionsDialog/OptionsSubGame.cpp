@@ -242,14 +242,38 @@ void COptionsSubGame::BuildCrosshairTab()
 
     crosshair_translucent_check_ = AddCheck(crosshair_page_, "CrosshairTranslucent", "#GameUI_Translucent", cvars::kCrosshairTranslucent.name);
     crosshair_dynamic_check_ = AddCheck(crosshair_page_, "CrosshairDynamic", "#GameUI_CrosshairDynamic", cvars::kDynamicCrosshair.name);
+    crosshair_recoil_check_ = AddCheck(crosshair_page_, "CrosshairRecoil", "#GameUI_CrosshairRecoil", cvars::kCrosshairRecoil.name);
+    crosshair_sniper_check_ = AddCheck(crosshair_page_, "CrosshairSniper", "#GameUI_CrosshairSniper", cvars::kCrosshairSniper.name);
 
+    crosshair_length_slider_ = AddSlider(crosshair_page_, "CrosshairLength", "#GameUI_CrosshairLength", settings_code::kCrosshairLength, " %.0f", crosshair_length_text_);
+    crosshair_thickness_slider_ = AddSlider(crosshair_page_, "CrosshairThickness", "#GameUI_CrosshairThickness", settings_code::kCrosshairThickness, " %.0f", crosshair_thickness_text_);
+    crosshair_gap_slider_ = AddSlider(crosshair_page_, "CrosshairGap", "#GameUI_CrosshairGap", settings_code::kCrosshairGap, " %.0f", crosshair_gap_text_);
+    crosshair_outline_slider_ = AddSlider(crosshair_page_, "CrosshairOutline", "#GameUI_CrosshairOutline", settings_code::kCrosshairOutline, " %.0f", crosshair_outline_text_);
+    crosshair_dot_slider_ = AddSlider(crosshair_page_, "CrosshairDot", "#GameUI_CrosshairCenterDot", settings_code::kCrosshairDot, " %.0f", crosshair_dot_text_);
+    crosshair_alpha_slider_ = AddSlider(crosshair_page_, "CrosshairAlpha", "#GameUI_CrosshairAlpha", settings_code::kCrosshairAlpha, " %.0f", crosshair_alpha_text_);
+
+    for (CCvarSlider* slider : {crosshair_length_slider_, crosshair_thickness_slider_, crosshair_gap_slider_,
+             crosshair_outline_slider_, crosshair_dot_slider_, crosshair_alpha_slider_})
+    {
+        slider->SetScale(1.0f, 0);
+    }
+
+    // Checks join the remainder of a three-column row, keeping the taller tab compact.
     crosshair_page_->AddCell("#GameUI_CrosshairType", crosshair_type_combo_, nullptr, kComboTall);
     crosshair_page_->AddCell("#GameUI_CrosshairSize", crosshair_size_combo_, nullptr, kComboTall);
-    crosshair_page_->AddCell("#GameUI_CrosshairColor", crosshair_color_button_, crosshair_color_swatch_, kComboTall);
     crosshair_page_->AddWideCell(crosshair_translucent_check_, kCheckTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairColor", crosshair_color_button_, crosshair_color_swatch_, kComboTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairLength", crosshair_length_slider_, crosshair_length_text_, kSliderTall);
     crosshair_page_->AddWideCell(crosshair_dynamic_check_, kCheckTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairThickness", crosshair_thickness_slider_, crosshair_thickness_text_, kSliderTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairGap", crosshair_gap_slider_, crosshair_gap_text_, kSliderTall);
+    crosshair_page_->AddWideCell(crosshair_recoil_check_, kCheckTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairOutline", crosshair_outline_slider_, crosshair_outline_text_, kSliderTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairCenterDot", crosshair_dot_slider_, crosshair_dot_text_, kSliderTall);
+    crosshair_page_->AddWideCell(crosshair_sniper_check_, kCheckTall);
+    crosshair_page_->AddCell("#GameUI_CrosshairAlpha", crosshair_alpha_slider_, crosshair_alpha_text_, kSliderTall);
 
-    Tab tab{crosshair_page_, {}, PreviewMove::kIdle, PreviewDemo::kNone, [this] { ResetCrosshairToDefaults(); }};
+    Tab tab{crosshair_page_, {}, PreviewMove::kIdle, PreviewDemo::kCrosshairFire, [this] { ResetCrosshairToDefaults(); }};
 
     tab.presets = {
         {"#GameUI_PresetClassic", [this] {
@@ -261,6 +285,7 @@ void COptionsSubGame::BuildCrosshairTab()
         }},
         {"#GameUI_PresetCrosshairStatic", [this] {
             crosshair_dynamic_check_->SetSelected(false);
+            crosshair_recoil_check_->SetSelected(false);
         }},
     };
 
@@ -867,6 +892,15 @@ void COptionsSubGame::ResetCrosshairToDefaults()
     SetCrosshairColor(DefaultCrosshairColor());
     crosshair_translucent_check_->ResetToDefaultValue();
     crosshair_dynamic_check_->ResetToDefaultValue();
+    crosshair_recoil_check_->ResetToDefaultValue();
+    crosshair_sniper_check_->ResetToDefaultValue();
+
+    ResetSlider(crosshair_length_slider_);
+    ResetSlider(crosshair_thickness_slider_);
+    ResetSlider(crosshair_gap_slider_);
+    ResetSlider(crosshair_outline_slider_);
+    ResetSlider(crosshair_dot_slider_);
+    ResetSlider(crosshair_alpha_slider_);
 }
 
 void COptionsSubGame::SetSliderValue(CCvarSlider* slider, float value)
@@ -963,6 +997,8 @@ settings_code::Values COptionsSubGame::GetShareValues() const
     values[settings_code::kCrosshairColorB] = crosshair_color_.b;
     values[settings_code::kCrosshairTranslucent] = crosshair_translucent_check_->IsSelected() ? 1.0f : 0.0f;
     values[settings_code::kDynamicCrosshair] = crosshair_dynamic_check_->IsSelected() ? 1.0f : 0.0f;
+    values[settings_code::kCrosshairRecoil] = crosshair_recoil_check_->IsSelected() ? 1.0f : 0.0f;
+    values[settings_code::kCrosshairSniper] = crosshair_sniper_check_->IsSelected() ? 1.0f : 0.0f;
     values[settings_code::kBobStyle] = static_cast<float>(GetSelectedStyle());
     values[settings_code::kViewmodelDisableShift] = disable_shift_check_->IsSelected() ? 1.0f : 0.0f;
     values[settings_code::kLagStyle] = static_cast<float>(GetSelectedLagStyle());
@@ -993,6 +1029,8 @@ void COptionsSubGame::SetShareValues(const settings_code::Decoded& decoded)
                                           static_cast<int>(values[settings_code::kCrosshairColorB])});
         crosshair_translucent_check_->SetSelected(values[settings_code::kCrosshairTranslucent] != 0.0f);
         crosshair_dynamic_check_->SetSelected(values[settings_code::kDynamicCrosshair] != 0.0f);
+        crosshair_recoil_check_->SetSelected(values[settings_code::kCrosshairRecoil] != 0.0f);
+        crosshair_sniper_check_->SetSelected(values[settings_code::kCrosshairSniper] != 0.0f);
     }
 
     if (carries(settings_code::kBobbing))
@@ -1092,6 +1130,13 @@ void COptionsSubGame::SyncPreview()
     crosshair.size_index = std::clamp(crosshair_size_combo_->GetActiveItem(), 0, crosshair::kSizeCount - 1);
     crosshair.translucent = crosshair_translucent_check_->IsSelected();
     crosshair.dynamic = crosshair_dynamic_check_->IsSelected();
+    crosshair.style.thickness = static_cast<int>(crosshair_thickness_slider_->GetSliderValue());
+    crosshair.style.length = static_cast<int>(crosshair_length_slider_->GetSliderValue());
+    crosshair.style.gap = static_cast<int>(crosshair_gap_slider_->GetSliderValue());
+    crosshair.style.outline = static_cast<int>(crosshair_outline_slider_->GetSliderValue());
+    crosshair.style.dot = static_cast<int>(crosshair_dot_slider_->GetSliderValue());
+    crosshair.style.alpha = static_cast<int>(crosshair_alpha_slider_->GetSliderValue());
+    crosshair.style.recoil = crosshair_recoil_check_->IsSelected();
 
     preview_->SetCrosshairParams(crosshair);
 }

@@ -15,8 +15,19 @@ namespace settings_code
     namespace
     {
         constexpr std::string_view kPrefix = "NCL-";
-        constexpr uint32_t kVersion = 1;
+        constexpr uint32_t kVersion = 2;
+        constexpr uint32_t kLegacyVersion = 1;
         constexpr int kVersionBits = 4;
+
+        // Version 2 appended the fine crosshair fields to the crosshair section.
+        // Version 1 codes still decode, with those fields at their defaults.
+        constexpr int kLegacyCrosshairFieldCount = 7;
+        constexpr int kFineCrosshairFieldCount = 8;
+
+        bool IsLegacyField(int field)
+        {
+            return field < kLegacyCrosshairFieldCount || field >= kLegacyCrosshairFieldCount + kFineCrosshairFieldCount;
+        }
 
         class BitWriter
         {
@@ -221,7 +232,7 @@ namespace settings_code
         BitReader reader(bytes.data(), payload_size);
 
         uint32_t version, sections;
-        if (!reader.Get(kVersionBits, version) || version != kVersion)
+        if (!reader.Get(kVersionBits, version) || (version != kVersion && version != kLegacyVersion))
         {
             return std::nullopt;
         }
@@ -231,9 +242,16 @@ namespace settings_code
         }
 
         Decoded decoded{static_cast<uint8_t>(sections), {}};
+        decoded.values[kCrosshairThickness] = 1;
+        decoded.values[kCrosshairRecoil] = 1;
 
         for (int i = 0; i < kFieldCount; i++)
         {
+            if (version == kLegacyVersion && !IsLegacyField(i))
+            {
+                continue;
+            }
+
             if (!HasSection(decoded.sections, kFields[i].section))
             {
                 continue;
