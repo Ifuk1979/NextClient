@@ -93,7 +93,7 @@ namespace
         {
             return false;
         }
-        WinHttpSetTimeouts(session, 5000, 5000, 10000, 15000);
+        WinHttpSetTimeouts(session, 5000, 5000, 10000, 30000);
 
         HINTERNET connect = WinHttpConnect(session, wide_host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
         HINTERNET request = connect != nullptr
@@ -115,14 +115,37 @@ namespace
                 nullptr);
             status = static_cast<long>(status_code);
 
+            DWORD content_length = 0;
+            DWORD length_size = sizeof(content_length);
+            bool has_length = WinHttpQueryHeaders(
+                request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &content_length,
+                &length_size, nullptr);
+
             char buffer[16384];
             DWORD read = 0;
-            while (body.size() <= kMaxResponseBytes &&
-                   WinHttpReadData(request, buffer, sizeof(buffer), &read) && read > 0)
+            bool read_ok = true;
+            while (body.size() <= kMaxResponseBytes)
             {
+                if (!WinHttpReadData(request, buffer, sizeof(buffer), &read))
+                {
+                    read_ok = false;
+                    break;
+                }
+                if (read == 0)
+                {
+                    break;
+                }
                 body.append(buffer, read);
             }
-            ok = body.size() <= kMaxResponseBytes;
+            // A truncated body must fail so the caller retries instead of
+            // feeding half a JSON document to the parser.
+            ok = read_ok && body.size() <= kMaxResponseBytes &&
+                (!has_length || body.size() >= content_length);
+            if (!ok)
+            {
+                LOG(WARNING) << "[HttpMasterClient] WinHTTP body incomplete: " << body.size() << " of "
+                             << content_length << " bytes";
+            }
         }
         else
         {
@@ -165,7 +188,7 @@ result<std::vector<MasterServerEntry>> HttpMasterClient::GetServerListAsync(
         if (url_.find("api.steampowered.com") != std::string::npos)
         {
             // Direct access is intermittent on CN networks; retry a few times.
-            for (int attempt = 1; attempt <= 3; attempt++)
+            for (int attempt = 1; attempt <= 5; attempt++)
             {
                 LOG(INFO) << "[HttpMasterClient] Requesting server list via WinHTTP, attempt " << attempt;
                 Response winhttp_response;
