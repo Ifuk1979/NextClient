@@ -136,7 +136,7 @@ namespace
     // resolve the country from the address.
     std::optional<std::vector<MasterServerEntry>> ParseSteamWebApi(std::string_view body)
     {
-        constexpr size_t kMaxServers = 2000;
+        constexpr size_t kMaxServers = 1000;
 
         tao::json::events::limit_nesting_depth<tao::json::events::to_value, kMaxJsonNestingDepth> root;
 
