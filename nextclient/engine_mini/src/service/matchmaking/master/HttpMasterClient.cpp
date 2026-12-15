@@ -5,12 +5,15 @@
 #include <winhttp.h>
 #endif
 
+#include <algorithm>
+#include <cstring>
 #include <utility>
 
 #include <cpr/status_codes.h>
 #include <easylogging++.h>
 #include <ncl_perf/profiler.h>
 
+#include "service/geoip/GeoIpCountryDatabase.h"
 #include "service/matchmaking/master/HttpMasterResponse.h"
 
 using namespace cpr;
@@ -285,6 +288,23 @@ std::optional<std::vector<MasterServerEntry>> HttpMasterClient_ReadServerList(co
     {
         LOG(WARNING) << "[HttpMasterClient] Server list response is in no known layout";
         return std::nullopt;
+    }
+
+    // Query CN servers first so low-latency local servers appear at the
+    // start of the refresh instead of after the whole global list.
+    {
+        GeoIpCountryDatabase geoip;
+        if (geoip.Open("platform/servers/geoip_country.mmdb") || geoip.Open("servers/geoip_country.mmdb"))
+        {
+            auto is_cn = [&geoip](const MasterServerEntry& entry)
+            {
+                GeoIpCountry country;
+                return geoip.ResolveCountry(entry.address.GetIPHostByteOrder(), "en", country) &&
+                    std::strcmp(country.code, "CN") == 0;
+            };
+            auto cn_end = std::stable_partition(server_list->begin(), server_list->end(), is_cn);
+            LOG(INFO) << "[HttpMasterClient] CN servers first: " << (cn_end - server_list->begin());
+        }
     }
 
     LOG(INFO) << "[HttpMasterClient] Parsed " << server_list->size() << " servers";
